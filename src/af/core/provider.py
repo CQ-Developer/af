@@ -7,25 +7,14 @@ class Model(TypedDict):
     context_length: int
     max_tokens: int
     reasoning_effort: list[str]
-    input_modalities: list[
-        Literal[
-            "text",
-            "image",
-        ]
-    ]
+    input_modalities: list[Literal["text", "image"]]
 
 
 class Provider(TypedDict):
     name: str
     base_url: str
     api_key: NotRequired[str]
-    protocol_type: NotRequired[
-        Literal[
-            "openai/chat-completion",
-            "openai/response",
-            "anthropic/message",
-        ]
-    ]
+    protocol_type: Literal["openai/chat-completion", "openai/response", "anthropic/message"]
     models: list[Model]
 
 

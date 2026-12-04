@@ -1,35 +1,20 @@
-from .client import HttpClient
-from .provider import Model, Provider
+from .client import HttpClient, HttpClientException
+from .provider import Provider
 from .session import (
     AssistantMessage,
-    Base64ImageBlock,
-    MessageMappingException,
-    ReasoningBlock,
     SystemMessage,
     TextBlock,
-    ToolCallBlock,
-    ToolResultBlock,
-    UploadImageBlock,
-    UrlImageBlock,
     UserMessage,
 )
-from .tool import Tool, ToolExecuteException
+from .tool import Tool
 
 __all__ = [
     "AssistantMessage",
-    "Base64ImageBlock",
     "HttpClient",
-    "MessageMappingException",
-    "Model",
+    "HttpClientException",
     "Provider",
-    "ReasoningBlock",
     "SystemMessage",
     "TextBlock",
     "Tool",
-    "ToolCallBlock",
-    "ToolExecuteException",
-    "ToolResultBlock",
-    "UploadImageBlock",
-    "UrlImageBlock",
     "UserMessage",
 ]

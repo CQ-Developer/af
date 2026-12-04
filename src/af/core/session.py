@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Literal, NotRequired, TypedDict
 
 
-class UploadFileSource(TypedDict):
+class FileSource(TypedDict):
     type: Literal["file"]
     file_id: str
 
@@ -20,7 +20,7 @@ class Base64ImageSource(TypedDict):
 
 class ImageBlock(TypedDict):
     type: Literal["image"]
-    source: UploadFileSource | UrlImageSource | Base64ImageSource
+    source: FileSource | UrlImageSource | Base64ImageSource
 
 
 class TextDcumentSource(TypedDict):
@@ -31,7 +31,7 @@ class TextDcumentSource(TypedDict):
 
 class DocumentBlock(TypedDict):
     type: Literal["document"]
-    source: UploadFileSource | TextDcumentSource
+    source: FileSource | TextDcumentSource
 
 
 class TextBlock(TypedDict):
@@ -39,22 +39,22 @@ class TextBlock(TypedDict):
     text: str
 
 
-class ReasoningBlock(TypedDict):
-    type: Literal["reasoning"]
-    reasoning: str
+class ThinkingBlock(TypedDict):
+    type: Literal["thinking"]
+    thinking: str
     signature: NotRequired[str]
 
 
-class ToolCallBlock(TypedDict):
-    type: Literal["tool_call"]
-    call_id: str
-    tool_name: str
-    arguments: dict[str, Any]
+class ToolUseBlock(TypedDict):
+    type: Literal["tool_use"]
+    id: str
+    name: str
+    input: dict[str, Any]
 
 
 class ToolResultBlock(TypedDict):
     type: Literal["tool_result"]
-    call_id: str
+    tool_use_id: str
     result: list[TextBlock | ImageBlock]
 
 
@@ -79,7 +79,7 @@ class UserMessage(TypedDict):
 class AssistantMessage(TypedDict):
     _meta: MessageMetadata
     role: Literal["assistant"]
-    content: list[TextBlock | ReasoningBlock | ToolCallBlock]
+    content: list[TextBlock | ThinkingBlock | ToolUseBlock]
 
 
 Message = SystemMessage | UserMessage | AssistantMessage
