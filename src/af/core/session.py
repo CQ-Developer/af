@@ -2,9 +2,9 @@ from abc import ABC, abstractmethod
 from typing import Any, Literal, NotRequired, TypedDict
 
 
-class TextBlock(TypedDict):
-    type: Literal["text"]
-    text: str
+class UploadImageBlock(TypedDict):
+    type: Literal["upload_image"]
+    upload_id: str
 
 
 class UrlImageBlock(TypedDict):
@@ -12,15 +12,18 @@ class UrlImageBlock(TypedDict):
     url: str
 
 
-class FileImageBlock(TypedDict):
-    type: Literal["file_image"]
-    file_id: str
-
-
 class Base64ImageBlock(TypedDict):
     type: Literal["base64_image"]
-    media_type: str
+    media_type: Literal["image/jpeg", "image/png", "image/gif", "image/webp"]
     data: str
+
+
+ImageBlock = UrlImageBlock | Base64ImageBlock | UploadImageBlock
+
+
+class TextBlock(TypedDict):
+    type: Literal["text"]
+    text: str
 
 
 class ReasoningBlock(TypedDict):
@@ -39,7 +42,7 @@ class ToolCallBlock(TypedDict):
 class ToolResultBlock(TypedDict):
     type: Literal["tool_result"]
     call_id: str
-    result: list[TextBlock | UrlImageBlock | FileImageBlock | Base64ImageBlock]
+    result: list[TextBlock | ImageBlock]
 
 
 class MessageMetadata(TypedDict):
@@ -57,7 +60,7 @@ class SystemMessage(TypedDict):
 class UserMessage(TypedDict):
     _meta: MessageMetadata
     role: Literal["user"]
-    content: list[TextBlock | UrlImageBlock | FileImageBlock | Base64ImageBlock | ToolResultBlock]
+    content: list[TextBlock | ImageBlock | ToolResultBlock]
 
 
 class AssistantMessage(TypedDict):
@@ -97,3 +100,9 @@ class SessionManager(ABC):
 
     @abstractmethod
     async def fork_session(self, session: Session) -> Session: ...
+
+
+class MessageMappingException(Exception):
+    def __init__(self, message: str) -> None:
+        self.message = message
+        super().__init__(message)
