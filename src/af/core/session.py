@@ -2,23 +2,36 @@ from abc import ABC, abstractmethod
 from typing import Any, Literal, NotRequired, TypedDict
 
 
-class UploadImageBlock(TypedDict):
-    type: Literal["upload_image"]
-    upload_id: str
+class UploadFileSource(TypedDict):
+    type: Literal["file"]
+    file_id: str
 
 
-class UrlImageBlock(TypedDict):
-    type: Literal["url_image"]
+class UrlImageSource(TypedDict):
+    type: Literal["url"]
     url: str
 
 
-class Base64ImageBlock(TypedDict):
-    type: Literal["base64_image"]
+class Base64ImageSource(TypedDict):
+    type: Literal["base64"]
     media_type: Literal["image/jpeg", "image/png", "image/gif", "image/webp"]
     data: str
 
 
-ImageBlock = UrlImageBlock | Base64ImageBlock | UploadImageBlock
+class ImageBlock(TypedDict):
+    type: Literal["image"]
+    source: UploadFileSource | UrlImageSource | Base64ImageSource
+
+
+class TextDcumentSource(TypedDict):
+    type: Literal["text"]
+    media_type: Literal["text/plain"]
+    data: str
+
+
+class DocumentBlock(TypedDict):
+    type: Literal["document"]
+    source: UploadFileSource | TextDcumentSource
 
 
 class TextBlock(TypedDict):
@@ -60,7 +73,7 @@ class SystemMessage(TypedDict):
 class UserMessage(TypedDict):
     _meta: MessageMetadata
     role: Literal["user"]
-    content: list[TextBlock | ImageBlock | ToolResultBlock]
+    content: list[TextBlock | ImageBlock | DocumentBlock | ToolResultBlock]
 
 
 class AssistantMessage(TypedDict):
