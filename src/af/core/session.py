@@ -55,12 +55,13 @@ class ToolUseBlock(TypedDict):
 class ToolResultBlock(TypedDict):
     type: Literal["tool_result"]
     tool_use_id: str
-    result: list[TextBlock | ImageBlock]
+    content: list[TextBlock | ImageBlock]
+    is_error: NotRequired[bool]
 
 
 class MessageMetadata(TypedDict):
     id: str
-    pid: str
+    pid: str | None
     timestamp: int
 
 
@@ -85,25 +86,61 @@ class AssistantMessage(TypedDict):
 Message = SystemMessage | UserMessage | AssistantMessage
 
 
+class SessionMetadata(TypedDict):
+    id: str
+    name: str
+    last_access_time: int
+
+
 class MessageTreeNode(TypedDict):
     data: Message
-    sub_nodes: list[MessageTreeNode]
+    subs: list[MessageTreeNode]
 
 
-class Session(ABC):
+class Session:
+    def __init__(self, messages: list[Message]) -> None:
+        self.id = id
+        self.messages = messages
+
+    def load_tree(self) -> list[MessageTreeNode]:
+        nodes: dict[str, MessageTreeNode] = {x["_meta"]["id"]: {"data": x, "subs": []} for x in self.messages}
+        roots: list[MessageTreeNode] = []
+        for x in self.messages:
+            id = x["_meta"]["id"]
+            pid = x["_meta"]["pid"]
+            node = nodes[id]
+            if pid is None:
+                roots.append(node)
+            else:
+                nodes[pid]["subs"].append(node)
+        return roots
+
+    def expand_context(self, message: Message) -> list[Message]:
+        messages = {x["_meta"]["id"]: x for x in self.messages}
+        chain = [message]
+        pid = message["_meta"]["pid"]
+        while pid:
+            p = messages[pid]
+            chain.append(p)
+            pid = p["_meta"]["pid"]
+        chain.reverse()
+        return chain
+
+    def append_message(self, message: Message) -> None:
+        self.messages.append(message)
+
+
+class MessageStore(ABC):
     @abstractmethod
-    async def load_tree(self) -> MessageTreeNode: ...
+    async def load_messages(self, id: str) -> list[Message]: ...
 
     @abstractmethod
-    async def expand_context(self, message: Message) -> list[Message]: ...
-
-    @abstractmethod
-    async def append_message(self, message: Message) -> None: ...
+    async def append_message(self, id: str, message: Message): ...
 
 
 class SessionManager(ABC):
     @abstractmethod
-    async def list_sessions(self) -> list[Session]: ...
+    async def list_sessions(self) -> list[SessionMetadata]: ...
 
     @abstractmethod
     async def create_session(self) -> Session: ...

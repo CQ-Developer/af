@@ -14,7 +14,7 @@ class Provider(TypedDict):
     name: str
     base_url: str
     api_key: NotRequired[str]
-    protocol_type: Literal["openai/chat-completion", "openai/response", "anthropic/message"]
+    protocol: Literal["openai/chat-completion", "openai/response", "anthropic/message"]
     models: list[Model]
 
 

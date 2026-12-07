@@ -12,6 +12,7 @@ class HttpClient[R](ABC):
         self,
         *,
         base_url: str,
+        headers: dict[str, str] | None = None,
         api_key: str,
         model: str,
         reasoning_effort: str,

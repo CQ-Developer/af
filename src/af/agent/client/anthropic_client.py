@@ -14,20 +14,20 @@ from af.core import (
 )
 
 
-class OutputTokensDetails(TypedDict):
+class AnthropicUsageDetails(TypedDict):
     thinking_tokens: int
 
 
-class Usage(TypedDict):
+class AnthropicUsage(TypedDict):
     cache_creation_input_tokens: NotRequired[int]
     cache_read_input_tokens: NotRequired[int]
     service_tier: NotRequired[Literal["standard", "priority", "batch"]]
     input_tokens: int
     output_tokens: int
-    output_tokens_details: NotRequired[OutputTokensDetails]
+    output_tokens_details: NotRequired[AnthropicUsageDetails]
 
 
-class Message(TypedDict):
+class AnthropicMessage(TypedDict):
     type: Literal["message"]
     id: str
     content: list[Any]
@@ -45,10 +45,10 @@ class Message(TypedDict):
         ]
     ]
     stop_sequence: NotRequired[str]
-    usage: Usage
+    usage: AnthropicUsage
 
 
-class Delta(TypedDict):
+class AnthropicMessageDelta(TypedDict):
     stop_reason: NotRequired[
         Literal[
             "end_turn",
@@ -63,81 +63,103 @@ class Delta(TypedDict):
     stop_sequence: NotRequired[str]
 
 
-class ThinkingDelta(TypedDict):
+class AnthropicThinkingDelta(TypedDict):
     type: Literal["thinking_delta"]
     thinking_delta: str
 
 
-class SignatureDelta(TypedDict):
+class AnthropicSignatureDelta(TypedDict):
     type: Literal["signature_delta"]
     signature: str
 
 
-class TextDelta(TypedDict):
+class AnthropicTextDelta(TypedDict):
     type: Literal["text_delta"]
     text: str
 
 
-class InputJsonDelta(TypedDict):
+class AnthropicInputJsonDelta(TypedDict):
     type: Literal["input_json_delta"]
     partial_json: str
 
 
-class ThinkingBlock(TypedDict):
+class AnthropicThinkingBlock(TypedDict):
     type: Literal["thinking"]
     signature: str
-    think: str
+    thinking: str
 
 
-class TextBlock(TypedDict):
+class AnthropicTextBlock(TypedDict):
     type: Literal["text"]
     text: str
 
 
-class ToolUseBlock(TypedDict):
+class AnthropicToolUseBlock(TypedDict):
     type: Literal["tool_use"]
     id: str
     input: dict[str, Any]
     name: str
 
 
-class MessageStartEvent(TypedDict):
+class AnthropicErrorDetail(TypedDict):
+    type: str
+    message: str
+
+
+class AnthropicPingEvent(TypedDict):
+    type: Literal["ping"]
+
+
+class AnthropicErrorEvent(TypedDict):
+    type: Literal["error"]
+    error: AnthropicErrorDetail
+
+
+class AnthropicMessageStartEvent(TypedDict):
     type: Literal["message_start"]
-    message: Message
+    message: AnthropicMessage
 
 
-class MessageDeltaEvent(TypedDict):
+class AnthropicMessageDeltaEvent(TypedDict):
     type: Literal["message_delta"]
-    delta: Delta
-    usage: Usage
+    delta: AnthropicMessageDelta
+    usage: AnthropicUsage
 
 
-class MessageEndEvent(TypedDict):
-    type: Literal["message_end"]
+class AnthropicMessageStopEvent(TypedDict):
+    type: Literal["message_stop"]
 
 
-class ContentBlockStartEvent(TypedDict):
+class AnthropicContentBlockStartEvent(TypedDict):
     type: Literal["content_block_start"]
-    content_block: ThinkingBlock | TextBlock | ToolUseBlock
+    content_block: AnthropicThinkingBlock | AnthropicTextBlock | AnthropicToolUseBlock
     index: int
 
 
-class ContentBlockDeltaEvent(TypedDict):
+class AnthropicContentBlockDeltaEvent(TypedDict):
     type: Literal["content_block_delta"]
     index: int
-    delta: ThinkingDelta | SignatureDelta | TextDelta | InputJsonDelta
+    delta: AnthropicThinkingDelta | AnthropicSignatureDelta | AnthropicTextDelta | AnthropicInputJsonDelta
 
 
-class ContentBlockStopEvent(TypedDict):
+class AnthropicContentBlockStopEvent(TypedDict):
     type: Literal["content_block_stop"]
     index: int
 
 
-class AnthropicHttpClient(
-    HttpClient[
-        MessageStartEvent | MessageDeltaEvent | MessageEndEvent | ContentBlockStartEvent | ContentBlockDeltaEvent
-    ]
-):
+AnthropicStreamingEvent = (
+    AnthropicPingEvent
+    | AnthropicMessageStartEvent
+    | AnthropicMessageDeltaEvent
+    | AnthropicMessageStopEvent
+    | AnthropicContentBlockStartEvent
+    | AnthropicContentBlockDeltaEvent
+    | AnthropicContentBlockStopEvent
+    | AnthropicErrorEvent
+)
+
+
+class AnthropicHttpClient(HttpClient[AnthropicStreamingEvent]):
     def __init__(self) -> None:
         self.client = httpx.AsyncClient(timeout=30.0)
 
@@ -146,6 +168,7 @@ class AnthropicHttpClient(
         self,
         *,
         base_url: str,
+        headers: dict[str, str] | None = None,
         api_key: str,
         model: str,
         reasoning_effort: str,
@@ -153,7 +176,7 @@ class AnthropicHttpClient(
         system: SystemMessage,
         messages: list[UserMessage | AssistantMessage],
         tools: list[Tool[Any, Any]],
-    ) -> AsyncIterator[Any]:
+    ) -> AsyncIterator[AnthropicStreamingEvent]:
         async with self.client.stream(
             "POST",
             base_url + "/v1/messages",
@@ -165,7 +188,7 @@ class AnthropicHttpClient(
                 "messages": [{k: v for k, v in x.items() if k != "_meta"} for x in messages],
                 "stream": True,
             },
-            headers={"x-api-key": api_key},
+            headers={"x-api-key": api_key} | (headers or {}),
         ) as response:
             if response.is_error:
                 await response.aread()
