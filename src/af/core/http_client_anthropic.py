@@ -4,7 +4,7 @@ from typing import Any, Literal, NotRequired, TypedDict
 
 import httpx
 
-from .http_client import HttpRequestException, HttpStreamException
+from .errors import HttpRequestException
 
 
 class UploadFileSource(TypedDict):
@@ -20,7 +20,12 @@ class TextDocumentSource(TypedDict):
 
 class Base64ImageSource(TypedDict):
     type: Literal["base64"]
-    media_type: Literal["image/jpeg", "image/png", "image/gif", "image/webp"]
+    media_type: Literal[
+        "image/jpeg",
+        "image/png",
+        "image/gif",
+        "image/webp",
+    ]
     data: str
 
 
@@ -118,15 +123,104 @@ class NoneToolChoiceConfig(TypedDict):
     type: Literal["none"]
 
 
+class OutputTokensDetails(TypedDict):
+    thinking_tokens: int
+
+
+class Usage(TypedDict):
+    input_tokens: int
+    output_tokens: int
+    output_tokens_details: NotRequired[OutputTokensDetails]
+    cache_creation_input_tokens: NotRequired[int]
+    cache_read_input_tokens: NotRequired[int]
+    service_tier: NotRequired[
+        Literal[
+            "standard",
+            "priority",
+            "batch",
+        ]
+    ]
+
+
+class Message(TypedDict):
+    type: Literal["message"]
+    id: str
+    content: list[Any]
+    model: str
+    role: Literal["assistant"]
+    stop_reason: (
+        Literal[
+            "end_turn",
+            "max_tokens",
+            "stop_sequence",
+            "tool_use",
+            "pause_turn",
+            "compaction",
+            "refusal",
+            "model_context_window_exceeded",
+        ]
+        | None
+    )
+    stop_sequence: str | None
+    usage: Usage
+
+
+class MessageDelta(TypedDict):
+    stop_reason: Literal[
+        "end_turn",
+        "max_tokens",
+        "stop_sequence",
+        "tool_use",
+        "pause_turn",
+        "compaction",
+        "refusal",
+        "model_context_window_exceeded",
+    ]
+    stop_sequence: str | None
+
+
+class TextDelta(TypedDict):
+    type: Literal["text_delta"]
+    text: str
+
+
+class ThinkingDelta(TypedDict):
+    type: Literal["thinking_delta"]
+    thinking: str
+
+
+class SignatureDelta(TypedDict):
+    type: Literal["signature_delta"]
+    signature: str
+
+
+class InputJsonDelta(TypedDict):
+    type: Literal["input_json_delta"]
+    partial_json: str
+
+
+class CitationWebSearchResultLocation(TypedDict):
+    type: Literal["web_search_result_location"]
+    url: str
+    title: str | None
+    encrypted_index: str
+    cited_text: str
+
+
+class CitationsDelta(TypedDict):
+    type: Literal["citations_delta"]
+    citation: CitationWebSearchResultLocation
+
+
 class MessageStartEvent(TypedDict):
     type: Literal["message_start"]
-    message: Any
+    message: Message
 
 
 class MessageDeltaEvent(TypedDict):
     type: Literal["message_delta"]
-    delta: Any
-    usage: Any
+    delta: MessageDelta
+    usage: Usage
 
 
 class MessageStopEvent(TypedDict):
@@ -135,13 +229,13 @@ class MessageStopEvent(TypedDict):
 
 class ContentBlockStartEvent(TypedDict):
     type: Literal["content_block_start"]
-    content_block: Any
+    content_block: TextBlock | ThinkingBlock | ToolUseBlock
     index: int
 
 
 class ContentBlockDeltaEvent(TypedDict):
     type: Literal["content_block_delta"]
-    delta: Any
+    delta: TextDelta | ThinkingDelta | SignatureDelta | InputJsonDelta | CitationsDelta
     index: int
 
 
@@ -150,18 +244,18 @@ class ContentBlockStopEvent(TypedDict):
     index: int
 
 
-# class PingEvent(TypedDict):
-#     type: Literal["ping"]
+class ErrorDetail(TypedDict):
+    type: str
+    message: str
 
 
-# class ErrorDetail(TypedDict):
-#     type: str
-#     message: str
-#
-#
-# class ErrorEvent(TypedDict):
-#     type: Literal["error"]
-#     error: ErrorDetail
+class ErrorEvent(TypedDict):
+    type: Literal["error"]
+    error: ErrorDetail
+
+
+class PingEvent(TypedDict):
+    type: Literal["ping"]
 
 
 class AnthropicHttpClient:
@@ -193,6 +287,7 @@ class AnthropicHttpClient:
         | ContentBlockStartEvent
         | ContentBlockDeltaEvent
         | ContentBlockStopEvent
+        | ErrorEvent
     ]:
         request_body = {
             "model": model,
@@ -225,10 +320,4 @@ class AnthropicHttpClient:
             async for chunk in response.aiter_lines():
                 if not chunk.startswith("data:"):
                     continue
-                event = json.loads(chunk[5:].strip())
-                event_type = event["type"]
-                if event_type == "ping":
-                    continue
-                if event_type == "error":
-                    raise HttpStreamException(json.dumps(event["error"]))
-                yield event
+                yield json.loads(chunk[5:].strip())

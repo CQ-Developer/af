@@ -4,7 +4,7 @@ from typing import Any, Literal, NotRequired, TypedDict
 
 import httpx
 
-from af.core.http_client import HttpRequestException
+from .errors import HttpRequestException
 
 
 class ImageUrl(TypedDict):
